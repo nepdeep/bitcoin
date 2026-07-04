@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitcoin Lab — why you can't copy-paste money</title>
+<style>
+/*==================== VISUAL LANGUAGE (instrument panel) ====================*/
+:root{
+  --bg:#0B1018; --panel:rgba(15,20,29,.86); --line:rgba(148,163,184,.14);
+  --txt:#E7ECF5; --sub:#8B95A7; --amber:#FFB020; --ok:#3ECF8E; --bad:#FF5C5C;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{background:var(--bg); color:var(--txt);
+  font:400 14px/1.45 system-ui,'Segoe UI',Roboto,sans-serif; min-height:100%}
+.mono{font-family:ui-monospace,Consolas,'Cascadia Mono',monospace; font-variant-numeric:tabular-nums}
+.lbl{text-transform:uppercase; letter-spacing:.16em; font-size:10px; color:var(--sub); font-weight:600}
+.panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px}
+.dim{color:var(--sub)}
+.okc{color:var(--ok)} .badc{color:var(--bad)} .amc{color:var(--amber)}
+
+#top{display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start;
+  justify-content:space-between; padding:10px 12px}
+#readouts{min-width:190px}
+.rrow{display:flex; justify-content:space-between; gap:14px; padding:2px 0}
+.rlab{text-transform:uppercase; letter-spacing:.12em; font-size:10px; color:var(--sub); padding-top:3px}
+.rval{font-size:14px}
+#progress{text-align:center; flex:1; min-width:220px}
+#dots{display:flex; gap:8px; justify-content:center; padding:6px 0}
+.dot{width:9px; height:9px; border-radius:50%; background:#2a3648}
+.dot.done{background:var(--ok)} .dot.cur{background:var(--amber)}
+#chname{font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--sub)}
+#pausechip{display:none; margin-top:6px; font-size:10px; letter-spacing:.16em; color:var(--amber)}
+#legend{min-width:190px}
+.leg{display:flex; align-items:center; gap:8px; padding:2px 0; font-size:11px; color:var(--sub)}
+.sw{width:10px; height:10px; border-radius:3px; flex:none}
+#togs{display:flex; gap:6px; margin-top:8px}
+.tog{font-size:10px; letter-spacing:.1em; text-transform:uppercase; padding:5px 9px; cursor:pointer;
+  border:1px solid var(--line); border-radius:8px; background:#141B28; color:var(--sub); min-height:28px}
+.tog.on{color:var(--amber); border-color:var(--amber)}
+
+#scene{max-width:1000px; margin:0 auto; padding:6px 12px 260px;
+  display:flex; flex-direction:column; gap:12px; transition:opacity .85s}
+#scene.fade{opacity:0}
+.svgbox{width:100%; overflow:hidden}
+.strip .lbl{margin-bottom:6px}
+
+#cardwrap{position:fixed; left:50%; bottom:14px; transform:translateX(-50%);
+  width:min(640px,calc(100% - 20px)); z-index:20}
+#card{padding:16px 18px}
+#card .eyebrow{text-transform:uppercase; letter-spacing:.16em; font-size:10px; color:var(--amber); margin-bottom:6px}
+#card h2{font-size:19px; font-weight:650; margin-bottom:6px}
+#card p{color:#c6cfdd; font-size:13.5px}
+.cmono{margin-top:8px; font-size:12px; color:var(--sub); min-height:16px; word-break:break-all}
+.crow{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px}
+
+.btn{min-height:44px; padding:10px 18px; border-radius:10px; cursor:pointer;
+  border:1px solid rgba(148,163,184,.25); background:#141B28; color:var(--txt);
+  font:600 13px system-ui,'Segoe UI',sans-serif;
+  user-select:none; -webkit-user-select:none; touch-action:manipulation}
+.btn.primary{background:var(--amber); border-color:var(--amber); color:#241A05}
+.btn:disabled{opacity:.35; cursor:default}
+.btn:focus-visible,.tog:focus-visible{outline:2px solid var(--amber); outline-offset:2px}
+.btn.hold.on{background:#ffd066}
+
+#hint{position:fixed; right:14px; bottom:14px; font-size:10px; letter-spacing:.1em;
+  text-transform:uppercase; color:#5c6a80; text-align:right; z-index:5}
+@media(max-width:760px){#hint{display:none}}
+
+#mwrap{position:fixed; inset:0; background:rgba(5,8,14,.72); display:none;
+  align-items:center; justify-content:center; z-index:40; padding:14px}
+#mwrap.show{display:flex}
+#mroot{width:min(560px,100%)}
+.opt{display:block; width:100%; text-align:left; margin-top:8px; min-height:44px;
+  padding:10px 14px; border-radius:10px; cursor:pointer; font-size:13px; color:var(--txt);
+  background:#141B28; border:1px solid rgba(148,163,184,.25)}
+.opt.pick{border-color:var(--amber)} .opt.good{border-color:var(--ok); color:var(--ok)}
+.opt.bad{border-color:var(--bad); color:var(--bad)}
+.qfoot{margin-top:12px; font-size:12.5px; color:#c6cfdd}
+
+.seg{display:inline-flex; gap:0; border:1px solid var(--line); border-radius:10px; overflow:hidden}
+.segbtn{min-height:40px; padding:8px 14px; border:0; cursor:pointer; font:600 12px system-ui,sans-serif;
+  background:#141B28; color:var(--sub)}
+.segbtn.on{background:var(--amber); color:#241A05}
+.sliderrow{display:flex; align-items:center; gap:10px; margin-top:10px}
+.sliderrow input{flex:1; accent-color:var(--amber); min-height:32px}
+.sval{color:var(--amber); font-size:13px; min-width:64px; text-align:right}
+
+.people{display:flex; gap:12px; flex-wrap:wrap}
+.person{flex:1; min-width:150px; text-align:center; padding:16px 10px}
+.person .nm{font-weight:650; font-size:15px}
+.person .st{margin-top:6px; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--sub)}
+.person .st.okc{color:var(--ok)}
+.coin{display:inline-block; margin-top:10px; padding:6px 12px; border:1px dashed var(--amber);
+  border-radius:8px; color:var(--amber); font-size:12px}
+
+.dots-grid{display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; max-width:460px}
+.kdot{width:13px; height:13px; border-radius:50%; background:#2f6e56; border:1px solid #3ECF8E}
+.kdot.bad{background:#5a1f1f; border-color:var(--bad)}
+.sybil{margin-top:10px; padding:10px; border:1px solid var(--bad); border-radius:10px;
+  color:var(--bad); font-size:12px; letter-spacing:.06em}
+.recline{margin-top:10px; padding:9px 12px; border:1px solid var(--line); border-radius:10px; font-size:13px}
+.markers{margin-top:8px; list-style:none}
+.markers li{font-size:12px; color:#c6cfdd; padding:3px 0; border-bottom:1px dashed rgba(148,163,184,.12)}
+
+.mplist{margin-top:6px}
+.mtx{padding:5px 8px; border:1px dashed rgba(148,163,184,.25); border-radius:8px; margin-top:5px; font-size:12px}
+.mtx.gone{border-color:var(--bad); color:var(--bad); text-decoration:line-through}
+
+.racerow{display:flex; align-items:center; gap:4px; min-height:26px; flex-wrap:wrap; margin:4px 0 10px}
+.rsq{width:20px; height:20px; border-radius:4px; flex:none}
+.rsq.h{background:#1d4d3c; border:1px solid var(--ok)}
+.rsq.e{background:#5a1f1f; border:1px solid var(--bad)}
+
+.shopline{display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:14px}
+.shopst{font-size:11px; letter-spacing:.12em; text-transform:uppercase; margin-top:6px; color:var(--sub)}
+
+.bigstate{max-width:720px; margin:20px auto; padding:26px}
+.bigstate .law{font-size:17px; line-height:1.65; color:var(--txt); margin:10px 0}
+.bigstate .att{font-size:12px; color:var(--sub)}
+.verd{margin-top:8px; font-size:12.5px; color:#c6cfdd; padding-left:10px; border-left:2px solid var(--line)}
+.verd.you{border-left-color:var(--amber)}
+.verd.right{border-left-color:var(--ok)}
+
+svg .svh{font:650 12px system-ui,sans-serif; fill:var(--txt)}
+svg .svs{font:600 9.5px system-ui,sans-serif; fill:var(--sub); letter-spacing:.08em}
+svg .svt{font:400 11px system-ui,sans-serif; fill:#cdd6e4}
+svg .svm{font:500 10.5px ui-monospace,Consolas,monospace; fill:#9fb0c7}
+svg .blk{fill:#111826; stroke:#2E3B4F; stroke-width:1}
+svg .blk.bad{fill:#1a1016; stroke:var(--bad)}
+svg .blk.eve{stroke:#8a3a44}
+svg .lnk{stroke:#55657d; stroke-width:1.2; fill:none}
+svg .lnk.bad{stroke:var(--bad)}
+svg .txe{fill:var(--amber); cursor:pointer}
+.pop{animation:pop .3s ease-out}
+@keyframes pop{from{opacity:0; transform:scale(.94)}to{opacity:1; transform:scale(1)}}
+.flash{animation:flash .6s}
+@keyframes flash{0%,100%{opacity:1}50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important; animation:none!important}
+}
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="readouts" class="panel"></div>
+  <div id="progress">
+    <div id="dots"></div>
+    <div id="chname"></div>
+    <div id="pausechip">PAUSED — SPACE TO RESUME</div>
+  </div>
+  <div id="legend" class="panel">
+    <div class="leg"><span class="sw" style="background:var(--amber)"></span>you can act on it</div>
+    <div class="leg"><span class="sw" style="background:var(--ok)"></span>valid &amp; honest</div>
+    <div class="leg"><span class="sw" style="background:var(--bad)"></span>broken &amp; attacker</div>
+    <div id="togs">
+      <button class="tog" id="togV">full hashes</button>
+      <button class="tog on" id="togT">nonce row</button>
+    </div>
+  </div>
+</div>
+<div id="scene"></div>
+<div id="cardwrap"><div id="card" class="panel"></div></div>
+<div id="hint"></div>
+<div id="mwrap"><div id="mroot" class="panel"></div></div>
+<script>
+'use strict';
+/*==================== 1 · CONFIG ====================*/
+const CONFIG={
+  FIXED_DT:1/120, MAX_FRAME:0.25,   // fixed timestep inside a clamped frame accumulator
+  ZEROS:3,            // difficulty: leading hex zeros → p = 16^-3 = 1/4096 per hash attempt
+  APS_HOLD:800,       // learner attempts/s in CH2 — a deliberate minority of the network
+  APS_HOLD_SOLO:1500, // learner attempts/s when the only miner (CH3): ~2.7 s per block held
+  APS_NET_CH2:1900,   // network attempts/s in CH2 → ~2.2 s/block; learner falls behind
+  APS_NET_SB:1200,    // ambient network speed in the sandbox (~3.4 s/block)
+  APS_RACE:2500,      // total attempts/s in live races → ~1.6 s/block, split by hashpower share
+  APS_ASSIST:800,     // extra attempts/s the learner adds to the honest side while holding
+  Q_CH5:0.30,         // Eve's share of world mining power in the shop scene
+  GIVEUP:4,           // Eve abandons a race once this many blocks behind
+  MC_RACES:1000, MC_Z:2, MC_CAP:40, // Monte Carlo: races/click, start deficit, ruin bound
+  SEED0:20081031,     // whitepaper day — deterministic default run
+  REVEAL_S:8,         // CH2: seconds of futile catch-up before the reveal card
+  REWARD:3.125,       // coinbase paid to whoever mines a block
+};
+const NAMES=['Ann','Bo','Cy','Dee','Fay','Gus'];
+
+/*==================== 2 · UTIL + TWEENS ====================*/
+const $=s=>document.querySelector(s);
+function el(t,c,h){const e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e;}
+function mulberry32(a){return function(){a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296;};}
+function fnv(s){let h=2166136261; for(let i=0;i<s.length;i++){h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0;}
+/* toy 32-bit hash with a second mixing round for avalanche — one changed char scrambles the hex */
+function hashHex(s){const a=fnv('A'+s), b=fnv(a.toString(16)+s);
+  return ((a^Math.imul(b,2654435761))>>>0).toString(16).padStart(8,'0');}
+const Zs=k=>'0'.repeat(k);
+const fmt=(n,d=1)=>(+n).toFixed(d);
+const pct=(x,d=1)=>(100*x).toFixed(d)+'%';
+function hueChip(hex){return 'hsl('+(parseInt(hex.slice(0,4),16)%360)+' 70% 60%)';}
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function flash(node){if(!RM&&node){node.classList.remove('flash'); void node.offsetWidth; node.classList.add('flash');}}
+
+/*==================== 3 · GLOBAL STATE ====================*/
+const S={
+  seed:CONFIG.SEED0, rng:mulberry32(CONFIG.SEED0),
+  paused:false, fading:false, holding:false,
+  t:0, cues:[], dirty:1,
+  vHash:false, vTech:true,
+  net:null,          // {chain:[], mempool:[]} — the one honest history, built at CH2
+  btc:0, coinN:1,
+  ch0Ans:null, done:[], x:{},
+};
+function reseed(v){S.seed=v>>>0; S.rng=mulberry32(S.seed);}
+function newCoin(){return 'C'+(S.coinN++);}
+function addCue(d,fn){S.cues.push({at:S.t+d,fn});}
+
+/*==================== 4 · SIM CORE ====================*/
+function tx(f,t,a,coin){const o={from:f,to:t,amt:a}; if(coin)o.coin=coin; return o;}
+function rw(who){return {from:'reward',to:who,amt:CONFIG.REWARD};}
+function txKey(t){return t.from+'>'+t.to+'>'+t.amt+'>'+(t.coin||'');}
+function txStr(txs){return txs.map(txKey).join(';');}
+function blockHash(b){return hashHex(b.h+'|'+b.prev+'|'+txStr(b.txs)+'|'+b.nonce);}
+function meets(h){return h.startsWith(Zs(CONFIG.ZEROS));}
+function tipOf(c){return c[c.length-1];}
+function tipHash(c){return blockHash(tipOf(c));}
+function copyChain(c){return JSON.parse(JSON.stringify(c));}
+/* Synchronous mining — a real nonce search, just run to completion (avg 4096 tries). */
+function mineSync(h,prev,txs,minedBy){const b={h,prev,txs,nonce:Math.floor(S.rng()*1e9),minedBy};
+  for(let i=0;i<2e6;i++){ if(meets(blockHash(b))) return b; b.nonce++; } return b;}
+/* Chain-prefix validity: one bad or unlinked block invalidates everything after it.
+   Nothing is stored — validity is recomputed from contents, so tampering breaks it by itself. */
+function statuses(chain,baseHash){let ok=true, prevH=baseHash||'GENESIS';
+  return chain.map((b,i)=>{const hh=blockHash(b);
+    const linkOk=b.prev===prevH, powOk=meets(hh);
+    ok=ok&&linkOk&&powOk; prevH=hh;
+    return {hh,linkOk,powOk,valid:ok};});}
+function chainValid(chain){const st=statuses(chain); return st.length===0||st[st.length-1].valid;}
+/* Adding a block settles the waiting room: mined payments leave it, and any pending payment
+   whose coin the chain has now spent is dropped — the double-spend rule, applied generically. */
+function addBlock(chain,b,mempool){chain.push(b); const dropped=[];
+  if(mempool){const inK=new Set(b.txs.map(txKey));
+    const spent=new Set(); chain.forEach(x=>x.txs.forEach(t=>{if(t.coin)spent.add(t.coin);}));
+    for(let i=mempool.length-1;i>=0;i--){const t=mempool[i];
+      if(inK.has(txKey(t))) mempool.splice(i,1);
+      else if(t.coin&&spent.has(t.coin)){dropped.push(t); mempool.splice(i,1);}}}
+  S.dirty=1; return dropped;}
+/* An incremental miner: real hash attempts spread over fixed substeps.
+   Attempts only accrue while active — pausing never banks a burst. */
+function makeMiner(o){const m={aps:o.aps, acc:0, cur:null, nonce:0, tries:0, lastHash:'',
+  reset(){m.cur=o.tpl(); m.nonce=Math.floor(S.rng()*1e9);},
+  step(dt){ if(o.active&&!o.active()) return;
+    if(!m.cur) m.reset();
+    m.acc+=m.aps*dt; let n=Math.floor(m.acc); m.acc-=n;
+    while(n-->0){ m.cur.nonce=m.nonce++; m.tries++;
+      const hh=blockHash(m.cur); m.lastHash=hh;
+      if(meets(hh)){ const b=m.cur; o.onFound(b); m.reset();
+        if(o.active&&!o.active()) return; } } }};
+  return m;}
+/* P(attacker ever catches up from z behind) — Nakamoto's gambler's ruin. */
+function raceOdds(q,z){const p=1-q; return q>=p?1:Math.pow(q/p,z);}
+/* Monte Carlo of the same race at block level: each next block is the attacker's with
+   probability q — statistically identical to attempt-level racing, just faster to repeat. */
+function monteCarloWalk(q,z){let d=z, path=[];
+  while(d>0&&d<CONFIG.MC_CAP){const evb=S.rng()<q; d+=evb?-1:1; path.push(evb);}
+  return {win:d<=0, path};}
+function monteCarlo(q,z,n){let w=0; for(let r=0;r<n;r++){ if(monteCarloWalk(q,z).win) w++; } return w;}
+function bootChain(){const c=[]; c.push(mineSync(0,'GENESIS',[rw('net')],'net'));
+  [[tx('Ann','Bo',2.0)],[tx('Eve','You',2.0)],[tx('Bo','Cy',0.7)],[tx('Cy','Dee',1.5)],[tx('Ann','Dee',0.4)]]
+    .forEach(t=>c.push(mineSync(c.length,tipHash(c),t.concat([rw('net')]),'net')));
+  return c;}
+function ensureNet(){if(!S.net) S.net={chain:bootChain(),mempool:[]};}
+/*==================== 5 · OVERLAYS — the fingerprint chain ====================*/
+/* Signature visualization: every block carries a colored chip = its own hash hue (right edge),
+   and the next block shows the SAME chip as its "prev" stamp (left edge). Matching chip pairs
+   across each gap ARE the chain. Tamper anywhere → recomputed hashes shift → the pair breaks
+   red and every later block is chain-invalid. Nothing is flagged by hand; it all recomputes. */
+const BW=118, STEP=148, BH=100;
+function visFor(w){return Math.max(2,Math.floor((w-16)/STEP));}
+function abbr(h){return h==='GENESIS'?'genesis':(S.vHash?h:h.slice(0,5));}
+function txLabel(b){const nt=b.txs.filter(t=>t.from!=='reward');
+  const t0=nt[0]||b.txs[0]; if(!t0) return '(empty)';
+  let s=t0.from+' → '+t0.to+' '+fmt(t0.amt);
+  const extra=b.txs.length-1; if(extra>0) s+='  +'+extra; return s;}
+function chainSVG(chain,o){o=o||{};
+  const st=statuses(chain,o.baseHash);
+  const w=Math.max(320,o.w||640), maxVis=visFor(w);
+  const firstH=chain.length?chain[0].h:0;
+  let startH;
+  if(o.startH!=null) startH=o.startH;
+  else{startH=Math.max(firstH,firstH+chain.length-maxVis);
+    const fb=st.findIndex(s2=>!s2.valid);
+    if(fb>=0) startH=Math.min(startH,Math.max(firstH,firstH+fb-1));}
+  const XOFF=startH>firstH?22:10;
+  let s='<svg width="100%" viewBox="0 0 '+w+' 124" xmlns="http://www.w3.org/2000/svg">';
+  if(startH>firstH) s+='<text x="4" y="66" class="svs">…</text>';
+  for(let i=0;i<chain.length;i++){const b=chain[i];
+    const x=XOFF+(b.h-startH)*STEP;
+    if(b.h<startH) continue; if(x+BW>w) break;
+    const q=st[i];
+    const prevChip=b.prev==='GENESIS'?'#3a4456':hueChip(b.prev);
+    if(i>0&&b.h>startH){
+      s+='<line x1="'+(x-28)+'" y1="41" x2="'+(x-3)+'" y2="41" class="lnk'+(q.linkOk?'':' bad')+'"/>'
+       +'<path d="M'+(x-9)+' 37 L'+(x-4)+' 41 L'+(x-9)+' 45" class="lnk'+(q.linkOk?'':' bad')+'"/>';}
+    s+='<g transform="translate('+x+',10)">'
+     +'<rect class="blk'+(q.valid?'':' bad')+(o.tint==='eve'?' eve':'')+'" width="'+BW+'" height="'+BH+'" rx="8"/>'
+     +'<text x="8" y="18" class="svh">#'+b.h+'</text>'
+     +'<text x="'+(BW-8)+'" y="18" text-anchor="end" class="svs">'+(b.minedBy||'')+'</text>'
+     +'<rect x="6" y="26" width="10" height="10" rx="2" fill="'+prevChip+'"'
+       +(q.linkOk?'':' stroke="#FF5C5C" stroke-width="1.5"')+'/>'
+     +'<text x="20" y="35" class="svm">'+abbr(b.prev)+'</text>'
+     +'<rect x="'+(BW-16)+'" y="26" width="10" height="10" rx="2" fill="'+hueChip(q.hh)+'"/>'
+     +'<text x="8" y="56" class="svt'+(o.tamper?' txe':'')+'">'+txLabel(b)+'</text>'
+     +(o.tamper?'<rect x="4" y="42" width="110" height="20" fill="rgba(0,0,0,0)" style="cursor:pointer" class="txhit" data-h="'+b.h+'"/>':'')
+     +(S.vTech?'<text x="8" y="74" class="svs">nonce '+b.nonce+'</text>':'')
+     +'<text x="8" y="92" class="svm" fill="'+(q.powOk?'#3ECF8E':'#FF5C5C')+'">fp '+abbr(q.hh)+'</text>'
+     +'</g>';}
+  return s+'</svg>';}
+function stripPanel(label){const p=el('div','panel strip');
+  p.append(el('div','lbl',label)); const box=el('div','svgbox'); p.append(box);
+  p.render=(chain,opts)=>{opts=opts||{}; opts.w=(box.clientWidth||640)-4;
+    box.innerHTML=chain.length?chainSVG(chain,opts):'<div class="dim" style="font-size:12px;padding:8px 0">nothing yet</div>';};
+  p.box=box; return p;}
+function mempoolPanel(){const p=el('div','panel');
+  p.append(el('div','lbl','mempool — the waiting room')); const list=el('div','mplist'); p.append(list);
+  p.render=()=>{list.innerHTML=S.net.mempool.length
+    ?S.net.mempool.map(t=>'<div class="mtx mono">'+t.from+' → '+t.to+' · '+fmt(t.amt)+' BTC · waiting</div>').join('')
+    :'<div class="mtx dim">empty — nothing waiting</div>';};
+  p.note=(html)=>{const d=el('div','mtx gone',html); list.append(d); flash(d);
+    setTimeout(()=>{if(d.parentNode)d.remove(); p.render();},2600);};
+  p.render(); return p;}
+function markersPanel(title){const p=el('div','panel');
+  p.append(el('div','lbl',title||'measurements')); const ul=el('ul','markers'); p.append(ul);
+  p.add=h=>{const li=el('li',null,h); ul.append(li); flash(li); return li;}; return p;}
+
+/*==================== 6 · INPUT ====================*/
+function holdButton(label){const b=el('button','btn primary hold',label);
+  const on=e=>{b.setPointerCapture(e.pointerId); S.holding=true; b.classList.add('on');};
+  const off=()=>{S.holding=false; b.classList.remove('on');};
+  b.addEventListener('pointerdown',on);
+  b.addEventListener('pointerup',off); b.addEventListener('pointercancel',off);
+  b.addEventListener('lostpointercapture',off);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+  return b;}
+window.addEventListener('keydown',e=>{
+  if(e.repeat) return;
+  const k=e.key.toLowerCase();
+  if(k===' '){e.preventDefault(); S.paused=!S.paused; $('#pausechip').style.display=S.paused?'block':'none';}
+  else if(k==='r'){lessons.reset();}
+  else if(k==='v'){toggleV();}
+  else if(k==='t'){toggleT();}
+  else if(k==='m'){S.holding=true;}});
+window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='m') S.holding=false;});
+function toggleV(){S.vHash=!S.vHash; $('#togV').classList.toggle('on',S.vHash); S.dirty=1;}
+function toggleT(){S.vTech=!S.vTech; $('#togT').classList.toggle('on',S.vTech); S.dirty=1;}
+$('#togV').addEventListener('click',toggleV);
+$('#togT').addEventListener('click',toggleT);
+
+/*==================== 7 · HUD / UI ====================*/
+const scene=$('#scene'), card=$('#card'), ro=$('#readouts'), mwrap=$('#mwrap'), mroot=$('#mroot');
+let cardMono=null, roCache='';
+function setReadouts(pairs){const key=JSON.stringify(pairs); if(key===roCache) return; roCache=key;
+  ro.innerHTML=''; pairs.forEach(p=>{const r=el('div','rrow');
+    r.append(el('span','rlab',p[0]), el('span','rval mono'+(p[2]?' '+p[2]:''),p[1])); ro.append(r);});}
+function showCard(o){S.holding=false; card.innerHTML='';
+  if(o.eyebrow) card.append(el('div','eyebrow',o.eyebrow));
+  if(o.title) card.append(el('h2',null,o.title));
+  if(o.text) card.append(el('p',null,o.text));
+  cardMono=el('div','cmono mono',o.mono||''); card.append(cardMono);
+  if(!o.mono) cardMono.style.display='none';
+  const row=el('div','crow');
+  (o.buttons||[]).forEach(bd=>{const b=bd.hold?holdButton(bd.label):el('button','btn'+(bd.primary?' primary':''),bd.label);
+    if(bd.id) b.id=bd.id; if(bd.disabled) b.disabled=true;
+    if(bd.onClick) b.addEventListener('click',bd.onClick); row.append(b);});
+  card.append(row); flash(card);}
+function setCardMono(t,cls){if(!cardMono) return; cardMono.style.display='';
+  cardMono.textContent=t; cardMono.className='cmono mono'+(cls?' '+cls:'');}
+function showModal(node){mroot.innerHTML=''; mroot.append(node); mwrap.classList.add('show');}
+function closeModal(){mwrap.classList.remove('show');}
+/* Quiz — graded mode retries with a hint; ungraded mode stores the pick and never judges. */
+function quiz(o){const box=el('div');
+  box.append(el('div','lbl',o.eyebrow||'question'));
+  box.append(el('h2',null,o.q)); const foot=el('div','qfoot','');
+  const btns=o.opts.map((t,i)=>{const b=el('button','opt',t);
+    b.addEventListener('click',()=>{
+      if(o.graded){
+        if(i===o.correct){btns.forEach(x=>x.disabled=true); b.classList.add('good');
+          foot.innerHTML='Correct.'; const c=el('button','btn primary','Continue');
+          c.addEventListener('click',()=>{closeModal(); o.onDone(i);}); foot.append(el('div'),c);}
+        else{b.classList.add('bad'); b.disabled=true; foot.innerHTML='Not quite — '+o.hint;}
+      }else{btns.forEach(x=>{x.disabled=true; x.classList.remove('pick');}); b.classList.add('pick');
+        foot.innerHTML='Let’s find out.'; const c=el('button','btn primary','Begin');
+        c.addEventListener('click',()=>{closeModal(); o.onDone(i);}); foot.append(el('div'),c);}});
+    box.append(b); return b;});
+  box.append(foot); showModal(box);}
+function segmented(items,cur,onPick){const w=el('div','seg');
+  items.forEach(it=>{const b=el('button','segbtn'+(it.val===cur?' on':''),it.label);
+    b.addEventListener('click',()=>{if(w.locked)return;
+      [...w.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); onPick(it.val);});
+    w.append(b);}); return w;}
+function sliderRow(label,min,max,step,val,fmtFn,onInput){const w=el('div','sliderrow');
+  const l=el('span','lbl',label); const v=el('span','sval mono',fmtFn(val));
+  const r=el('input'); r.type='range'; r.min=min; r.max=max; r.step=step; r.value=val;
+  r.addEventListener('input',()=>{v.textContent=fmtFn(+r.value); onInput(+r.value);});
+  w.append(l,r,v); w.input=r; return w;}
+const DOTNAMES=['CHAPTER 0 · THE COPY-PASTE PROBLEM','CHAPTER 1 · WHO KEEPS THE LEDGER',
+  'CHAPTER 2 · THE CHAIN','CHAPTER 3 · NOTHING MOVES ITSELF','CHAPTER 4 · THE RACE',
+  'CHAPTER 5 · AT THE SHOP','CHAPTER 6 · THE RULE','SANDBOX'];
+function renderDots(){const d=$('#dots'); d.innerHTML='';
+  DOTNAMES.forEach((n,i)=>{d.append(el('span','dot'+(i===lessons.i?' cur':(S.done[i]?' done':''))));});
+  $('#chname').textContent=DOTNAMES[lessons.i]||'';}
+function setHint(t){$('#hint').innerHTML=t+'<br>R restart · SPACE pause · V hashes · T nonce · seed '+S.seed;}
+/*==================== 8 · LESSONS ====================*/
+const lessons={i:-1,
+  go(n){if(S.fading) return; S.fading=true;
+    const first=lessons.i<0;
+    if(!RM&&!first) scene.classList.add('fade');
+    setTimeout(()=>{const old=CHAPTERS[lessons.i];
+      if(old&&old.teardown) old.teardown();
+      if(lessons.i>=0) S.done[lessons.i]=true;
+      S.cues=[]; S.t=0; S.holding=false; S.x={};
+      scene.innerHTML=''; card.innerHTML=''; cardMono=null; roCache='~';
+      lessons.i=n; CHAPTERS[n].setup();
+      renderDots(); setHint(CHAPTERS[n].hint||'');
+      scene.classList.remove('fade'); S.fading=false; S.dirty=1;
+    },(RM||first)?0:860);},
+  next(){lessons.go(lessons.i+1);},
+  reset(){if(lessons.i>=0) lessons.go(lessons.i);}};
+
+const CHAPTERS=[
+
+/*-------- CH0 · HOOK — the copy-paste double spend --------*/
+{hint:'buttons say what they do',
+ setup(){const x=S.x; x.spent=0; x.paidA=false; x.paidB=false;
+  const wrap=el('div','people');
+  x.you=el('div','panel person','<div class="nm">You</div><div class="st">holds the money</div><div class="coin mono">coin.dat</div>');
+  x.a=el('div','panel person','<div class="nm">Alice</div><div class="st">waiting</div>');
+  x.b=el('div','panel person','<div class="nm">Bob</div><div class="st">waiting</div>');
+  wrap.append(x.you,x.a,x.b); scene.append(wrap);
+  showCard({eyebrow:'CHAPTER 0 · THE COPY-PASTE PROBLEM', title:'Digital money, first try',
+    text:'Here is the simplest possible digital coin: a file on your disk. Pay Alice with it.',
+    buttons:[{label:'Send coin.dat to Alice',primary:true,onClick:()=>{
+      x.paidA=true; x.spent=1;
+      x.a.querySelector('.st').textContent='PAID — 1 COIN'; x.a.querySelector('.st').classList.add('okc'); flash(x.a);
+      showCard({eyebrow:'CHAPTER 0 · THE COPY-PASTE PROBLEM', title:'Alice is paid…',
+        text:'…but look at your disk: the file is still there. Files copy for free.',
+        buttons:[{label:'Copy coin.dat and pay Bob too',primary:true,onClick:()=>{
+          x.paidB=true; x.spent=2;
+          x.b.querySelector('.st').textContent='PAID — 1 COIN'; x.b.querySelector('.st').classList.add('okc'); flash(x.b);
+          showCard({eyebrow:'CHAPTER 0 · THE COPY-PASTE PROBLEM', title:'One coin, two payments',
+            text:'You just spent the same coin twice, and neither Alice nor Bob can tell. Plain files can never be money.',
+            buttons:[{label:'So what stops this?',primary:true,onClick:()=>{
+              quiz({eyebrow:'your prediction — kept for later', graded:false,
+                q:'Real digital cash must somehow prevent this copy-paste double spend. What do you think makes it possible?',
+                opts:['Special encryption makes the coin file impossible to copy',
+                      'A company’s central server checks and approves every payment',
+                      'Thousands of strangers each keep the full payment history and agree on its order'],
+                onDone:i=>{S.ch0Ans=i; lessons.next();}});}}]});}}]});}}]});},
+ update(){const x=S.x;
+  setReadouts([['coins owned','1'],['payments made',''+x.spent,x.spent>1?'badc':'']]);}},
+
+/*-------- CH1 · ISOLATE — copies of the ledger, then the sybil twist --------*/
+{hint:'measure at least 3 settings',
+ setup(){const x=S.x; x.n=1; x.log=new Map(); x.sybil=false; x.sybilReady=false;
+  const top=el('div','panel');
+  top.append(el('div','lbl','how many keepers hold a copy of the ledger?'));
+  const seg=segmented([{label:'1',val:1},{label:'3',val:3},{label:'12',val:12},{label:'100',val:100}],1,
+    v=>{x.n=v; x.drawGrid();});
+  seg.style.marginTop='8px'; top.append(seg);
+  x.rec=el('div','recline mono','ledger line #182 · Eve → You · 2.0 BTC · <span class="okc">VERIFIED</span>');
+  top.append(x.rec);
+  x.grid=el('div','dots-grid'); top.append(x.grid);
+  x.sybEl=null; scene.append(top);
+  x.marks=markersPanel('measurements — what a forgery costs Eve'); scene.append(x.marks);
+  x.drawGrid=()=>{x.grid.innerHTML='';
+    for(let i=0;i<x.n;i++) x.grid.append(el('span','kdot'));
+    if(x.sybEl){x.sybEl.remove(); x.sybEl=null;}
+    x.rec.innerHTML='ledger line #182 · Eve → You · 2.0 BTC · <span class="okc">VERIFIED</span>';};
+  x.drawGrid();
+  x.card1=()=>showCard({eyebrow:'CHAPTER 1 · WHO KEEPS THE LEDGER', title:'Forget coin files — keep a list',
+    text:'The fix for copying is a shared ledger: one line says “Eve paid You 2 BTC”, and Eve wants that line gone. Pick how many independent keepers hold a copy, then let her attack.',
+    buttons:[{label:'FORGE: erase Eve’s payment',primary:true,onClick:()=>x.forge()},
+             {label:'Eve spawns 1,000 fake keepers',id:'sybBtn',disabled:true,onClick:()=>x.doSybil()}]});
+  x.card1();
+  x.forge=()=>{if(x.sybil) return;
+    const m=Math.floor(x.n/2)+1;
+    x.drawGrid();
+    [...x.grid.children].slice(0,m).forEach((d,i)=>setTimeout(()=>d.classList.add('bad'),RM?0:i*30));
+    if(x.n===1){x.rec.innerHTML='ledger line #182 · <span class="badc">ERASED — and no one can tell</span>';
+      setCardMono('1 keeper: hack 1 machine. The bank model — one break, total rewrite.','badc');}
+    else{x.rec.innerHTML='ledger line #182 · Eve → You · 2.0 BTC · <span class="okc">KEPT — honest majority outvotes '+(m-1)+' corrupted copies</span>';
+      setCardMono(x.n+' keepers: Eve must corrupt '+m+' machines before the vote flips.');}
+    if(!x.log.has(x.n)){x.log.set(x.n,m);
+      x.marks.add(x.n+' keeper'+(x.n>1?'s':'')+' → <span class="mono">'+m+'</span> cop'+(m>1?'ies':'y')+' to corrupt'+(x.n===1?' · <span class="badc">forgery succeeded</span>':''));}
+    if(x.log.size>=3&&!x.sybilReady){x.sybilReady=true;
+      const b=$('#sybBtn'); if(b) b.disabled=false;
+      setCardMono('More copies, harder forgery. So just let ANYONE join as a keeper? Careful — identities are free…','amc');}};
+  x.doSybil=()=>{if(!x.sybilReady) return; x.sybil=true; x.n=100; x.drawGrid();
+    x.sybEl=el('div','sybil','+ 1,000 FAKE KEEPERS — all Eve, all free to create');
+    x.grid.after(x.sybEl); flash(x.sybEl);
+    x.rec.innerHTML='ledger line #182 · <span class="badc">ERASED — “majority” voted it away (1,000 of 1,100 voters are Eve)</span>';
+    showCard({eyebrow:'CHAPTER 1 · WHO KEEPS THE LEDGER', title:'Free votes are worthless',
+      text:'Counting heads fails the moment heads cost nothing to create. Bitcoin’s fix: a vote is not an identity — it is a unit of expensive, unfakeable WORK.',
+      mono:'honest keepers 100 · Eve’s fake keepers 1,000 · Eve’s voting share 91%',
+      buttons:[{label:'Make votes cost work →',primary:true,onClick:()=>lessons.next()}]});};},
+ update(){const x=S.x; const m=Math.floor(x.n/2)+1;
+  setReadouts(x.sybil
+    ?[['keepers','100 + 1,000 fake'],['eve’s vote share','91%','badc'],['forgery','SUCCEEDS','badc']]
+    :[['keepers',''+x.n],['copies to corrupt',''+m],['settings measured',x.log.size+' / 3']]);}},
+
+/*-------- CH2 · NAKED CASE — tamper, shatter, try to out-mine the world --------*/
+{hint:'click an amber payment, then hold MINE (or M)',
+ setup(){ensureNet(); const x=S.x;
+  x.copy=copyChain(S.net.chain); x.tampered=false; x.tT=0; x.revealed=false; x.repaired=0; x.accepted=false;
+  x.fp2=blockHash(S.net.chain[2]); x.fpT=0;   // the invariant: this fingerprint never changes
+  x.sYou=stripPanel('your copy of the chain — payments in amber are editable');
+  x.sNet=stripPanel('the network’s chain — thousands of other nodes');
+  scene.append(x.sYou,x.sNet);
+  x.sYou.box.addEventListener('click',e=>{const g=e.target.closest('.txhit');
+    if(g&&!x.tampered&&!x.accepted) x.tamper(+g.dataset.h);});
+  /* The network never edits a buried block — no code path mutates it. It only appends.
+     It starts extending the moment you tamper: the world does not wait for you. */
+  x.netM=makeMiner({aps:CONFIG.APS_NET_CH2, active:()=>x.tampered&&!x.accepted,
+    tpl:()=>({h:tipOf(S.net.chain).h+1, prev:tipHash(S.net.chain), txs:[rw('net')], minedBy:'net'}),
+    onFound:b=>{addBlock(S.net.chain,b,null);
+      if(!x.tampered) x.copy=copyChain(S.net.chain);}});
+  /* Your repair miner: re-mines the earliest broken block of YOUR copy, in order. */
+  x.repM=makeMiner({aps:CONFIG.APS_HOLD, active:()=>S.holding&&x.tampered&&!x.accepted,
+    tpl:()=>{const st=statuses(x.copy); const j=st.findIndex(s2=>!s2.valid);
+      if(j<0) return {h:tipOf(x.copy).h+1, prev:tipHash(x.copy), txs:[rw('You')], minedBy:'You'};
+      const b=x.copy[j];
+      return {h:b.h, prev:j?blockHash(x.copy[j-1]):'GENESIS', txs:copyChain(b.txs), minedBy:'You'};},
+    onFound:b=>{if(b.h<x.copy.length) x.copy[b.h]=b; else x.copy.push(b);
+      x.repaired++; S.dirty=1;}});
+  x.tamper=h=>{const b=x.copy[h]; const t=b.txs.find(t2=>t2.from!=='reward'); if(!t) return;
+    t.amt=+(t.amt+7).toFixed(1); x.tampered=true; x.tT=0; S.dirty=1; flash(x.sYou);
+    showCard({eyebrow:'CHAPTER 2 · THE CHAIN', title:'One click, every later block broken',
+      text:'Your edited block no longer matches the fingerprint stamped into the next one — the chips stopped matching, so everything after it shattered. To make your edit stick, you must re-mine every broken block. Hold MINE.',
+      buttons:[{label:'HOLD to MINE',hold:true}]});};
+  showCard({eyebrow:'CHAPTER 2 · THE CHAIN', title:'A ledger made of fingerprints',
+    text:'Payments are sealed into blocks, and each block stamps the previous block’s fingerprint (the colored chip) into itself. Your copy is on top; the network’s is below. Click any amber payment in your copy and give yourself a raise.'});},
+ fixed(dt){const x=S.x; if(!x) return;
+  x.netM.step(dt); x.repM.step(dt); x.fpT+=dt;
+  if(x.tampered&&!x.revealed){x.tT+=dt;
+    const st=statuses(x.copy); const vh=(()=>{const j=st.findIndex(s2=>!s2.valid);
+      return j<0?tipOf(x.copy).h:j-1;})();
+    const behind=tipOf(S.net.chain).h-vh;
+    if(x.tT>=CONFIG.REVEAL_S&&behind>=2&&x.repaired>=1){x.revealed=true;
+      showCard({eyebrow:'CHAPTER 2 · THE CHAIN', title:'History is locked by work',
+        text:'Every second you spend re-mining, the network buries the true record deeper — you fall further behind, forever. A buried block is practically unchangeable, and that is the entire trick.',
+        mono:'block #2 fingerprint '+x.fp2+' — unchanged the whole time you fought it',
+        buttons:[{label:'Accept the honest chain →',primary:true,onClick:()=>{
+          x.accepted=true; x.copy=copyChain(S.net.chain); S.dirty=1; lessons.next();}}]});}}},
+ update(){const x=S.x; if(!x||!x.sYou) return;
+  const st=statuses(x.copy); const j=st.findIndex(s2=>!s2.valid);
+  const vh=j<0?tipOf(x.copy).h:j-1;
+  const behind=tipOf(S.net.chain).h-vh;
+  const rows=[['your valid height',''+vh],['network height',''+tipOf(S.net.chain).h],
+    ['blocks behind',''+Math.max(0,behind),behind>0?'badc':''],
+    ['chain valid',j<0?'YES':'NO — at #'+j, j<0?'okc':'badc']];
+  setReadouts(rows);
+  if(x.tampered&&!x.revealed&&S.holding&&x.repM.cur)
+    setCardMono('re-mining #'+x.repM.cur.h+' · nonce '+x.repM.cur.nonce+' → '+x.repM.lastHash+'  (need '+Zs(CONFIG.ZEROS)+'…)');
+  else if(x.tampered&&!x.revealed&&!S.holding)
+    setCardMono('hold MINE (or the M key) — the network is not waiting for you','amc');},
+ render(){const x=S.x; if(!x||!x.sYou) return;
+  x.sYou.render(x.copy,{tamper:!x.tampered&&!x.accepted});
+  x.sNet.render(S.net.chain,{});}},
+
+/*-------- CH3 · COMPLEMENT — the zero state: no work, no history --------*/
+{hint:'answer, then hold MINE (or M)',
+ setup(){ensureNet(); const x=S.x; x.answered=false; x.mined=false;
+  S.net.mempool=[tx('Dee','Ann',3.0,newCoin()),tx('Bo','Cy',1.2,newCoin())];
+  x.mp=mempoolPanel(); x.sNet=stripPanel('the chain — frozen'); scene.append(x.mp,x.sNet);
+  /* Clean zero state: while no one mines, NOTHING touches the chain or the mempool.
+     No timers, no drift — the "static friction" of this sim is literal code absence. */
+  x.solo=makeMiner({aps:CONFIG.APS_HOLD_SOLO, active:()=>x.answered&&!x.mined&&S.holding,
+    tpl:()=>({h:tipOf(S.net.chain).h+1, prev:tipHash(S.net.chain),
+      txs:S.net.mempool.map(t=>Object.assign({},t)).concat([rw('You')]), minedBy:'You'}),
+    onFound:b=>{addBlock(S.net.chain,b,S.net.mempool); S.btc+=CONFIG.REWARD; x.mined=true; x.mp.render();
+      showCard({eyebrow:'CHAPTER 3 · NOTHING MOVES ITSELF', title:'You were paid to keep history honest',
+        text:'Dee’s payment is now sealed under your fingerprint, and the block itself paid you 3.125 BTC — that reward is why total strangers volunteer to mine. History only moves when someone burns real effort.',
+        buttons:[{label:'Continue →',primary:true,onClick:()=>lessons.next()}]});}});
+  const ask=a=>{x.answered=true;
+    showCard({eyebrow:'CHAPTER 3 · NOTHING MOVES ITSELF',
+      title:a===2?'Exactly — never.':'Never, actually.',
+      text:'The mempool is a waiting room, not a ledger: with no work, there is no history. Tonight you are the only miner online — hold MINE and write the next block yourself.',
+      buttons:[{label:'HOLD to MINE',hold:true}]});};
+  showCard({eyebrow:'CHAPTER 3 · NOTHING MOVES ITSELF', title:'It is 3 a.m. — every miner is offline',
+    text:'Dee’s payment sits in the waiting room and the chain is frozen. How long until her payment confirms on its own?',
+    mono:'watching… 0.0 s elapsed · blocks appeared: 0',
+    buttons:[{label:'About 10 minutes',onClick:()=>ask(0)},
+             {label:'Eventually',onClick:()=>ask(1)},
+             {label:'Never — someone must work',primary:false,onClick:()=>ask(2)}]});},
+ fixed(dt){const x=S.x; if(x&&x.solo) x.solo.step(dt);},
+ update(){const x=S.x; if(!x||!x.mp) return;
+  setReadouts([['chain height',''+tipOf(S.net.chain).h],['mempool',''+S.net.mempool.length],
+    ['your attempts',''+(x.solo?x.solo.tries:0)],['your btc',fmt(S.btc,3)]]);
+  if(!x.answered) setCardMono('watching… '+fmt(S.t)+' s elapsed · blocks appeared: 0');
+  else if(!x.mined){ if(S.holding&&x.solo.cur)
+      setCardMono('trying nonce '+x.solo.cur.nonce+' → '+x.solo.lastHash+'  (need '+Zs(CONFIG.ZEROS)+'…)');
+    else setCardMono(fmt(S.t)+' s and still nothing — hold MINE (or M)','amc');}},
+ render(){const x=S.x; if(x&&x.sNet){x.sNet.render(S.net.chain,{}); x.mp.render();}}},
+/*-------- CH4 · QUANTIFY — Eve's hashpower vs the odds --------*/
+{hint:'run 1,000 races at 2+ settings',
+ setup(){const x=S.x; x.q=0.10; x.ran=new Set(); x.free=false; x.freeRan=false; x.last=null; x.anim=null;
+  const top=el('div','panel');
+  top.append(el('div','lbl','eve’s share of the world’s mining power'));
+  x.segWrap=el('div'); x.segWrap.style.marginTop='8px';
+  x.segWrap.append(segmented([{label:'10%',val:0.10},{label:'25%',val:0.25},{label:'40%',val:0.40}],0.10,
+    v=>{x.q=v; x.updMono();}));
+  top.append(x.segWrap);
+  const rl=el('div','lbl','one sample race — network above, eve below'); rl.style.marginTop='14px';
+  top.append(rl);
+  x.rowH=el('div','racerow'); x.rowE=el('div','racerow'); top.append(x.rowH,x.rowE);
+  scene.append(top);
+  x.marks=markersPanel('measured vs predicted — 1,000 races each, from 2 blocks behind');
+  scene.append(x.marks);
+  /* Equal input by construction: every click runs the SAME 1,000 seeded races from the
+     same 2-block deficit — only Eve's hashpower share changes between settings. */
+  x.run=()=>{const q=x.q;
+    const wins=monteCarlo(q,CONFIG.MC_Z,CONFIG.MC_RACES);
+    const th=raceOdds(q,CONFIG.MC_Z);
+    x.last={q,wins,th}; x.ran.add(q); if(x.free) x.freeRan=true;
+    x.marks.add('Eve '+Math.round(q*100)+'% → <span class="mono">'+wins+' / '+CONFIG.MC_RACES+
+      '</span> rewrites ('+pct(wins/CONFIG.MC_RACES)+') · theory <span class="mono">'+pct(th)+'</span>'+
+      (q>=0.5?' · <span class="badc">always wins eventually</span>':''));
+    const sample=monteCarloWalk(q,CONFIG.MC_Z);   // one race, replayed slowly below
+    x.rowH.innerHTML=''; x.rowE.innerHTML='';
+    for(let i=0;i<CONFIG.MC_Z;i++) x.rowH.append(el('span','rsq h pop'));
+    let d=CONFIG.MC_Z;
+    sample.path.slice(0,26).forEach((evb,i)=>addCue(0.24*(i+1),()=>{
+      (evb?x.rowE:x.rowH).append(el('span','rsq '+(evb?'e':'h')+' pop'));
+      d+=evb?-1:1;
+      if(i===Math.min(sample.path.length,26)-1)
+        x.rowE.append(el('span','dim mono',sample.win?'— CAUGHT UP: history rewritten':'— hopeless, Eve gives up'));}));
+    x.updMono();
+    if(x.ran.size>=2&&!x.free){x.free=true;
+      showCard({eyebrow:'CHAPTER 4 · THE RACE', title:'The odds multiply down',
+        text:'Measured and predicted agree: 40% Eve wins the 2-deep race about 36× more often than 10% Eve — ratios, not sums. Now drag her power up and find the cliff.',
+        buttons:[{label:'Run 1,000 races',primary:true,onClick:()=>x.run()},
+                 {label:'Continue →',id:'ch4go',disabled:true,onClick:()=>lessons.next()}]});
+      const sl=sliderRow('eve’s power',5,55,1,Math.round(x.q*100),v=>v+'%',v=>{x.q=v/100; x.updMono();});
+      x.segWrap.innerHTML=''; x.segWrap.append(sl);}
+    if(x.freeRan){const g=$('#ch4go'); if(g) g.disabled=false;}};
+  x.updMono=()=>{const th=raceOdds(x.q,CONFIG.MC_Z);
+    setCardMono('theory at 2 deep: '+(x.q>=0.5?'100% — above half the power she ALWAYS wins':pct(th,2)),
+      x.q>=0.5?'badc':'');};
+  showCard({eyebrow:'CHAPTER 4 · THE RACE', title:'How deep is safe?',
+    text:'Eve confirmed a payment 2 blocks ago and wants it gone: she must secretly out-mine the entire rest of the world, starting 2 blocks behind. Pick her share of mining power and race it 1,000 times.',
+    buttons:[{label:'Run 1,000 races',primary:true,onClick:()=>x.run()}]});
+  x.updMono();},
+ update(){const x=S.x; if(!x||!x.marks) return;
+  setReadouts([['eve’s power',Math.round(x.q*100)+'%'],
+    ['settings raced',''+x.ran.size],
+    ['last result',x.last?pct(x.last.wins/CONFIG.MC_RACES):'—',x.last&&x.last.wins>CONFIG.MC_RACES/4?'badc':''],
+    ['theory',x.last?pct(x.last.th):'—']]);}},
+
+/*-------- CH5 · APPLY — Mel's shop, 0 confirmations vs 6 --------*/
+{hint:'run the sale both ways · hold M to help the honest side',
+ setup(){ensureNet(); const x=S.x;
+  x.mode='seen'; x.doneA=false; x.doneB=false; x.running=false;
+  x.fork=[]; x.race=null; x.shipped=false; x.gaveUp=false; x.melCoin=null;
+  x.shop=el('div','panel');
+  x.shop.append(el('div','lbl','mel’s shop'));
+  x.shop.append(el('div','shopline mono','LAPTOP <span>1.0 BTC</span>'));
+  x.shopSt=el('div','shopst','on the shelf'); x.shop.append(x.shopSt);
+  const segl=el('div','lbl','mel hands it over at…'); segl.style.marginTop='12px';
+  x.shop.append(segl);
+  x.seg=segmented([{label:'payment seen (0 conf)',val:'seen'},{label:'6 confirmations',val:'conf'}],'seen',
+    v=>{if(!x.running) x.mode=v;});
+  x.seg.style.marginTop='6px'; x.shop.append(x.seg);
+  x.mp=mempoolPanel();
+  x.sNet=stripPanel('the network’s chain');
+  x.sEve=stripPanel('eve, in secret');
+  scene.append(x.shop,x.mp,x.sNet,x.sEve);
+  x.setShop=(t,cls)=>{x.shopSt.textContent=t; x.shopSt.className='shopst'+(cls?' '+cls:''); flash(x.shop);};
+  x.card0=()=>showCard({eyebrow:'CHAPTER 5 · AT THE SHOP', title:'Mel sells a laptop to Eve',
+    text:'Mel can hand it over the moment the payment APPEARS, or wait until it is buried 6 blocks deep. Eve controls 30% of the world’s mining power and would love a free laptop. Run the sale both ways.',
+    buttons:[{label:'Run the sale',primary:true,onClick:()=>x.runSale()},
+      ...(x.doneA&&x.doneB?[{label:'Continue →',primary:true,onClick:()=>lessons.next()}]:[])]});
+  x.card0();
+  x.runSale=()=>{if(x.running) return; x.running=true; x.seg.locked=true;
+    x.fork=[]; x.shipped=false; x.gaveUp=false; x.melCoin=newCoin(); S.dirty=1;
+    if(x.mode==='seen') x.runA(); else x.runB();};
+  /*--- run A: trust the waiting room. Eve pre-mines the conflicting spend (a real nonce
+       search, done "earlier today"), so 'seen' loses to a block that already exists. ---*/
+  x.runA=()=>{const c=x.melCoin;
+    addCue(0.3,()=>{x.baseHash=tipHash(S.net.chain);
+      x.secret=mineSync(tipOf(S.net.chain).h+1,tipHash(S.net.chain),
+      [tx('Eve','Eve',1.0,c),rw('Eve')],'Eve');
+      x.fork=[x.secret]; S.dirty=1;
+      setCardMono('earlier today: Eve quietly mined a block paying her coin back to HERSELF…');});
+    addCue(1.7,()=>{S.net.mempool.push(tx('Eve','Mel',1.0,c)); x.mp.render(); S.dirty=1;
+      setCardMono('now: “Eve → Mel 1.0 BTC” appears — Mel can see it. 0 confirmations.');});
+    addCue(3.1,()=>{x.setShop('HANDED OVER — payment was “seen”','amc');});
+    addCue(4.5,()=>{const dropped=addBlock(S.net.chain,x.secret,S.net.mempool);
+      x.fork=[]; x.mp.render(); S.dirty=1;
+      if(dropped.length) x.mp.note(dropped[0].from+' → '+dropped[0].to+' · CONFLICT — coin already spent');
+      x.setShop('GONE — AND NEVER PAID','badc');
+      setCardMono('Eve released her secret block: her self-payment is now history, Mel’s payment is invalid.','badc');});
+    addCue(6.2,()=>{x.doneA=true; x.running=false; x.seg.locked=false;
+      showCard({eyebrow:'CHAPTER 5 · AT THE SHOP', title:'“Seen” is not “confirmed”',
+        text:'Mel trusted the waiting room, but Eve had already written history against him before she ever walked in. Now make Mel patient.',
+        buttons:x.doneB
+          ?[{label:'Continue →',primary:true,onClick:()=>lessons.next()}]
+          :[{label:'Wait for 6 confirmations instead',primary:true,onClick:()=>{
+              x.mode='conf';
+              [...x.seg.children].forEach((b,i)=>b.classList.toggle('on',i===1));
+              x.runSale();}}]});});};
+  /*--- run B: wait 6 deep. A live, attempt-level race — Eve secretly forks the tip while
+       70% of the hashpower extends the honest chain. Nothing is scripted past this point. ---*/
+  x.runB=()=>{const q=CONFIG.Q_CH5, c=x.melCoin;
+    S.net.mempool.push(tx('Eve','Mel',1.0,c)); x.mp.render();
+    x.baseH=tipOf(S.net.chain).h; x.baseHash=tipHash(S.net.chain);
+    x.hM=makeMiner({aps:CONFIG.APS_RACE*(1-q), active:()=>x.running,
+      tpl:()=>({h:tipOf(S.net.chain).h+1, prev:tipHash(S.net.chain),
+        txs:S.net.mempool.slice(0,3).map(t=>Object.assign({},t)).concat([rw('net')]), minedBy:'net'}),
+      onFound:b=>{addBlock(S.net.chain,b,S.net.mempool); x.mp.render();}});
+    x.eM=makeMiner({aps:CONFIG.APS_RACE*q, active:()=>x.running&&!x.gaveUp,
+      tpl:()=>({h:(x.fork.length?tipOf(x.fork).h:x.baseH)+1,
+        prev:x.fork.length?blockHash(tipOf(x.fork)):x.baseHash,
+        txs:x.fork.length?[rw('Eve')]:[tx('Eve','Eve',1.0,c),rw('Eve')], minedBy:'Eve'}),
+      onFound:b=>{x.fork.push(b); S.dirty=1;
+        if(tipOf(x.fork).h>tipOf(S.net.chain).h) x.eveWins();}});
+    setCardMono('Eve pays Mel — and in the same instant starts a secret fork against her own payment…');
+    x.race=true;};
+  x.confs=()=>{let h=-1;
+    S.net.chain.forEach(b=>b.txs.forEach(t=>{if(t.to==='Mel'&&t.coin===x.melCoin) h=b.h;}));
+    return h<0?0:tipOf(S.net.chain).h-h+1;};
+  x.deficit=()=>tipOf(S.net.chain).h-(x.baseH+(x.fork?x.fork.length:0));
+  x.eveWins=()=>{S.net.chain.length=x.baseH+1;
+    x.fork.forEach(b=>addBlock(S.net.chain,b,S.net.mempool));
+    x.fork=[]; x.running=false; x.race=null; x.seg.locked=false; x.mp.render(); S.dirty=1;
+    x.setShop(x.shipped?'GONE — HISTORY REWRITTEN UNDER IT':'SALE OFF — payment erased before 6 conf','badc');
+    showCard({eyebrow:'CHAPTER 5 · AT THE SHOP', title:'Eve got astronomically lucky',
+      text:'A 30% attacker beating a 6-deep wait happens well under 1% of the time — you just watched a lottery win. Run it again and watch the usual outcome.',
+      buttons:[{label:'Run it again',primary:true,onClick:()=>x.runSale()}]});};
+  x.finishB=()=>{x.running=false; x.race=null; x.doneB=true; x.seg.locked=false;
+    const burned=x.fork.length;
+    showCard({eyebrow:'CHAPTER 5 · AT THE SHOP', title:'Depth is safety',
+      text:'Six blocks deep, a rewrite means out-running 70% of the world from six behind — about a 0.6% chance, shrinking by the minute. Eve burned '+burned+' block'+(burned===1?'':'s')+' of real electricity for nothing; Mel keeps both laptop money and laptop.',
+      mono:'P(rewrite) = (0.30 ⁄ 0.70)^6 ≈ '+pct(raceOdds(CONFIG.Q_CH5,6),2)+' · Eve’s wasted blocks: '+burned,
+      buttons:x.doneA
+        ?[{label:'Continue →',primary:true,onClick:()=>lessons.next()}]
+        :[{label:'Now run it the reckless way (0 conf)',primary:true,onClick:()=>{
+            x.mode='seen';
+            [...x.seg.children].forEach((b,i)=>b.classList.toggle('on',i===0));
+            x.runSale();}}]});};},
+ fixed(dt){const x=S.x; if(!x||!x.race) return;
+  if(S.holding) x.hM.aps=CONFIG.APS_RACE*(1-CONFIG.Q_CH5)+CONFIG.APS_ASSIST;
+  else x.hM.aps=CONFIG.APS_RACE*(1-CONFIG.Q_CH5);
+  x.hM.step(dt); x.eM.step(dt);
+  if(!x.running) return;
+  const d=x.deficit(), cf=x.confs();
+  if(cf>=6&&!x.shipped){x.shipped=true; x.setShop('HANDED OVER — 6 BLOCKS DEEP','okc');}
+  if(d>=CONFIG.GIVEUP&&!x.gaveUp){x.gaveUp=true; S.dirty=1;}
+  if(x.shipped&&x.gaveUp) x.finishB();},
+ update(){const x=S.x; if(!x||!x.shop) return;
+  const racing=!!x.race, d=racing?Math.max(1,x.deficit()):0, cf=racing?x.confs():0;
+  setReadouts(racing
+    ?[['confirmations',cf+' / 6',cf>=6?'okc':''],['eve behind',''+x.deficit(),'badc'],
+      ['p(eve still wins)',x.gaveUp?'abandoned':pct(raceOdds(CONFIG.Q_CH5,d),2)],
+      ['mel paid',x.shipped?'YES':'not yet',x.shipped?'okc':'']]
+    :[['runs done',(x.doneA?1:0)+(x.doneB?1:0)+' / 2'],
+      ['eve’s power','30%'],['mode',x.mode==='seen'?'0 conf':'6 conf']]);
+  if(racing&&S.holding) setCardMono('your hashes joined the honest side · Eve '+x.deficit()+' behind · P(win) '+pct(raceOdds(CONFIG.Q_CH5,d),2));
+  else if(racing&&x.gaveUp&&!x.shipped) setCardMono('Eve has abandoned the race — waiting for confirmation 6…','okc');},
+ render(){const x=S.x; if(!x||!x.sNet) return;
+  const w=(x.sNet.box.clientWidth||640)-4;
+  const maxTip=Math.max(tipOf(S.net.chain).h, x.fork&&x.fork.length?tipOf(x.fork).h:0);
+  const sh=Math.max(0,maxTip-visFor(w)+1);
+  x.sNet.render(S.net.chain,{startH:sh});
+  x.sEve.render(x.fork||[],{startH:sh,baseHash:x.baseHash,tint:'eve'});
+  x.mp.render();}},
+/*-------- CH6 · FORMALIZE — the rule, your prediction, the final check --------*/
+{hint:'3 of 3 unlocks the sandbox',
+ setup(){const x=S.x;
+  const big=el('div','panel bigstate');
+  big.append(el('div','lbl','the rule — earned, not asserted'));
+  big.append(el('div','law','“The network timestamps transactions by hashing them into an ongoing chain of proof-of-work, forming a record that cannot be changed without redoing all the work. As long as a majority of computing power is honest, the honest chain grows fastest and outpaces any attacker.”'));
+  big.append(el('div','att','— the Bitcoin whitepaper, 2008 · and the odds you measured: P(rewrite from z deep) = (q ⁄ (1−q))ᶻ'));
+  const pl=el('div','lbl','your chapter-0 prediction'); pl.style.marginTop='18px'; big.append(pl);
+  const OPTS=['Special encryption makes the coin file impossible to copy',
+    'A company’s central server checks and approves every payment',
+    'Thousands of strangers each keep the full payment history and agree on its order'];
+  const VERD=['Copying was never stoppable — the fix turned out to be a shared history, not a locked file.',
+    'That works — until the one server is hacked, bribed, or switched off. You watched the 1-keeper ledger fall in chapter 1.',
+    'This is Bitcoin — plus proof-of-work, so the “everyone” can’t be faked (ch 1) and the history can’t be rewritten (ch 2).'];
+  OPTS.forEach((t,i)=>{const isYou=S.ch0Ans===i, isRight=i===2;
+    const v=el('div','verd'+(isRight?' right':(isYou?' you':'')),
+      (isYou?'<b>you said:</b> ':'')+(isRight?'<b>the answer:</b> ':'')+t+'<br><span class="dim">'+VERD[i]+'</span>');
+    big.append(v);});
+  scene.append(big);
+  const QS=[
+    {q:'In chapter 2 you edited one old payment in your own copy. What did the rest of the network do?',
+     opts:['Adopted your version — newest edits win',
+           'Kept extending the valid longest chain, leaving your broken copy ever further behind',
+           'Paused and waited for you to finish re-mining'],
+     correct:1, hint:'chapter 2 — what did BLOCKS BEHIND do while you held MINE?'},
+    {q:'Why does writing a block deliberately cost enormous effort?',
+     opts:['To keep the total number of coins small',
+           'To give older computers time to download the chain',
+           'Because a vote that costs nothing can be faked by the thousand — work makes a majority expensive and honest'],
+     correct:2, hint:'chapter 1 — remember Eve’s 1,000 free fake keepers.'},
+    {q:'Eve (30% of mining power) pays you. Waiting 6 confirmations instead of 1 makes her secret rewrite…',
+     opts:['About six times less likely',
+           'Exponentially less likely — every block multiplies her odds down, to roughly 0.6%',
+           'Completely impossible'],
+     correct:1, hint:'chapter 4 — the races: deficits multiply the odds, they don’t add.'}];
+  let qi=0;
+  const askNext=()=>{if(qi>=QS.length){
+      showCard({eyebrow:'CHAPTER 6 · THE RULE', title:'Sandbox unlocked',
+        text:'You have the whole machine now: work-priced votes, fingerprint-chained history, and depth as safety. Go break it on purpose.',
+        buttons:[{label:'Enter the sandbox →',primary:true,onClick:()=>lessons.next()}]});
+      return;}
+    const Q=QS[qi];
+    quiz({eyebrow:'final check · '+(qi+1)+' of 3', graded:true, q:Q.q, opts:Q.opts,
+      correct:Q.correct, hint:Q.hint, onDone:()=>{qi++; askNext();}});};
+  showCard({eyebrow:'CHAPTER 6 · THE RULE', title:'One law, three questions',
+    text:'Everything above is something you did with your own hands, not something you were told. Prove it.',
+    buttons:[{label:'Take the final check',primary:true,onClick:askNext}]});},
+ update(){setReadouts([['chapters done','6 / 6'],['final check','3 required']]);}},
+
+/*-------- SANDBOX — everything unlocked --------*/
+{hint:'hold M mines · click amber payments to tamper',
+ setup(){ensureNet(); const x=S.x;
+  x.q=0.30; x.z=3; x.minersOn=true; x.racing=false; x.fork=[]; x.gaveUp=false;
+  x.broken=false; x.backup=null; x.note='';
+  x.sNet=stripPanel('the chain — click an amber payment to tamper');
+  x.sEve=stripPanel('eve’s fork — appears during a rewrite attempt');
+  x.mp=mempoolPanel();
+  const ctl=el('div','panel');
+  ctl.append(el('div','lbl','controls — the whole machine'));
+  x.slQ=sliderRow('eve’s power',5,55,1,30,v=>v+'%',v=>{x.q=v/100;});
+  x.slZ=sliderRow('rewrite depth',1,8,1,3,v=>v+' deep',v=>{x.z=v;});
+  ctl.append(x.slQ,x.slZ);
+  const row=el('div','crow');
+  const mkBtn=(lab,fn,id)=>{const b=el('button','btn',lab); if(id)b.id=id;
+    b.addEventListener('click',fn); row.append(b); return b;};
+  mkBtn('New payment',()=>{if(S.net.mempool.length>=5) return;
+    const f=NAMES[Math.floor(S.rng()*NAMES.length)];
+    let t=f; while(t===f) t=NAMES[Math.floor(S.rng()*NAMES.length)];
+    S.net.mempool.push(tx(f,t,+(0.2+S.rng()*4).toFixed(1),newCoin())); x.mp.render();});
+  mkBtn('Attempt the rewrite',()=>x.attack(),'sbAtk');
+  mkBtn('Run 1,000 races',()=>{const w=monteCarlo(x.q,x.z,CONFIG.MC_RACES);
+    x.note='1,000 races at '+Math.round(x.q*100)+'% · '+x.z+' deep → '+w+' rewrites ('+pct(w/CONFIG.MC_RACES)+') · theory '+pct(raceOdds(x.q,x.z),2);});
+  mkBtn('Reseed',()=>{reseed((Math.random()*4294967296)>>>0); setHint(CHAPTERS[lessons.i].hint);
+    x.note='new seed '+S.seed+' — same seed, same run, always';});
+  mkBtn('Other miners: ON',e=>{x.minersOn=!x.minersOn;
+    e.target.textContent='Other miners: '+(x.minersOn?'ON':'OFF');});
+  mkBtn('Restore honest chain',()=>{if(x.backup){S.net.chain=x.backup; x.backup=null; x.broken=false;
+    $('#sbFix').style.display='none'; x.note='the honest majority never accepted your edit anyway'; S.dirty=1;}},'sbFix').style.display='none';
+  ctl.append(row);
+  scene.append(ctl,x.mp,x.sNet,x.sEve);
+  x.sNet.box.addEventListener('click',e=>{const g=e.target.closest('.txhit');
+    if(!g||x.racing) return;
+    const b=S.net.chain[+g.dataset.h]; const t=b&&b.txs.find(t2=>t2.from!=='reward');
+    if(!t) return;
+    if(!x.broken){x.backup=copyChain(S.net.chain); x.broken=true; $('#sbFix').style.display='';}
+    t.amt=+(t.amt+7).toFixed(1); S.dirty=1;
+    x.note='tampered #'+b.h+' — every later fingerprint just broke; other miners refuse your copy';});
+  /* Ambient honest network — pauses while your copy is broken (they reject it) or racing. */
+  x.netM=makeMiner({aps:CONFIG.APS_NET_SB, active:()=>x.minersOn&&!x.broken&&!x.racing,
+    tpl:()=>({h:tipOf(S.net.chain).h+1, prev:tipHash(S.net.chain),
+      txs:S.net.mempool.slice(0,3).map(t=>Object.assign({},t)).concat([rw('net')]), minedBy:'net'}),
+    onFound:b=>{addBlock(S.net.chain,b,S.net.mempool); x.mp.render();}});
+  /* You, mining honestly for the reward. */
+  x.youM=makeMiner({aps:CONFIG.APS_HOLD_SOLO, active:()=>S.holding&&!x.broken&&!x.racing,
+    tpl:()=>({h:tipOf(S.net.chain).h+1, prev:tipHash(S.net.chain),
+      txs:S.net.mempool.slice(0,3).map(t=>Object.assign({},t)).concat([rw('You')]), minedBy:'You'}),
+    onFound:b=>{addBlock(S.net.chain,b,S.net.mempool); S.btc+=CONFIG.REWARD; x.mp.render();}});
+  x.attack=()=>{if(x.racing||x.broken) return;
+    if(tipOf(S.net.chain).h-x.z<0){x.note='chain too short for that depth'; return;}
+    x.racing=true; x.gaveUp=false; x.fork=[];
+    x.baseH=tipOf(S.net.chain).h-x.z; x.baseHash=blockHash(S.net.chain[x.baseH]);
+    const c=newCoin();
+    x.hM=makeMiner({aps:0, active:()=>x.racing,
+      tpl:()=>({h:tipOf(S.net.chain).h+1, prev:tipHash(S.net.chain), txs:[rw('net')], minedBy:'net'}),
+      onFound:b=>{addBlock(S.net.chain,b,null);}});
+    x.eM=makeMiner({aps:0, active:()=>x.racing&&!x.gaveUp,
+      tpl:()=>({h:(x.fork.length?tipOf(x.fork).h:x.baseH)+1,
+        prev:x.fork.length?blockHash(tipOf(x.fork)):x.baseHash,
+        txs:x.fork.length?[rw('Eve')]:[tx('Eve','Eve',1.0,c),rw('Eve')], minedBy:'Eve'}),
+      onFound:b=>{x.fork.push(b); S.dirty=1;
+        if(tipOf(x.fork).h>tipOf(S.net.chain).h){
+          S.net.chain.length=x.baseH+1;
+          x.fork.forEach(fb=>addBlock(S.net.chain,fb,S.net.mempool));
+          x.fork=[]; x.racing=false; x.mp.render(); S.dirty=1;
+          x.note='EVE WON — '+x.z+' blocks of history rewritten. At '+Math.round(x.q*100)+'% that had P = '+pct(raceOdds(x.q,x.z),2);}}});};
+ },
+ fixed(dt){const x=S.x; if(!x||!x.netM) return;
+  x.netM.step(dt); x.youM.step(dt);
+  if(x.racing){
+    x.hM.aps=CONFIG.APS_RACE*(1-x.q)+(S.holding?CONFIG.APS_ASSIST:0);
+    x.eM.aps=CONFIG.APS_RACE*x.q;
+    x.hM.step(dt); x.eM.step(dt);
+    if(!x.racing) return;
+    const d=tipOf(S.net.chain).h-(x.baseH+x.fork.length);
+    if(d>=CONFIG.GIVEUP+x.z&&!x.gaveUp){x.gaveUp=true; x.racing=false;
+      x.note='Eve abandoned '+x.fork.length+' blocks of wasted work — depth '+x.z+' held. P was '+pct(raceOdds(x.q,x.z),2);
+      x.fork=[]; S.dirty=1;}}},
+ update(){const x=S.x; if(!x||!x.sNet) return;
+  setReadouts([['height',''+tipOf(S.net.chain).h],['mempool',''+S.net.mempool.length],
+    ['eve’s power',Math.round(x.q*100)+'%'],['depth z',''+x.z],
+    ['your btc',fmt(S.btc,3),'okc'],['seed',''+S.seed]]);
+  const base='P = (q ⁄ (1−q))ᶻ = ('+fmt(x.q,2)+' ⁄ '+fmt(1-x.q,2)+')^'+x.z+' = '
+    +(x.q>=0.5?'100% — majority always wins':pct(raceOdds(x.q,x.z),2));
+  let live='';
+  if(x.racing){const d=Math.max(1,tipOf(S.net.chain).h-(x.baseH+x.fork.length));
+    live=' · LIVE: Eve '+d+' behind → P now '+pct(raceOdds(x.q,d),2)+(S.holding?' · your hashes are helping':'');}
+  setCardMono(base+live+(x.note?'  ·  '+x.note:''));},
+ render(){const x=S.x; if(!x||!x.sNet) return;
+  const w=(x.sNet.box.clientWidth||640)-4;
+  const maxTip=Math.max(tipOf(S.net.chain).h, x.fork&&x.fork.length?tipOf(x.fork).h:0);
+  x.sNet.render(S.net.chain,{tamper:!x.racing, startH:x.broken?undefined:Math.max(0,maxTip-visFor(w)+1)});
+  x.sEve.render(x.fork||[],{startH:Math.max(0,maxTip-visFor(w)+1),baseHash:x.baseHash,tint:'eve'});
+  x.mp.render();}}
+];
+/* Sandbox keeps one persistent card. */
+const SB=CHAPTERS[7], sbSetup=SB.setup.bind(SB);
+SB.setup=function(){sbSetup();
+  showCard({eyebrow:'SANDBOX', title:'The full machine',
+    text:'Mine for rewards (hold MINE or M), send payments, tamper with history, and attack your own chain at any depth. The line below is Bitcoin’s entire security model in one formula.',
+    mono:' ', buttons:[{label:'HOLD to MINE',hold:true}]});};
+
+/*==================== 9 · MAIN LOOP ====================*/
+function stepFixed(dt){S.t+=dt;
+  for(let i=S.cues.length-1;i>=0;i--){if(S.cues[i].at<=S.t){const c=S.cues[i]; S.cues.splice(i,1); c.fn();}}
+  const ch=CHAPTERS[lessons.i]; if(ch&&ch.fixed) ch.fixed(dt);}
+let last=performance.now(), accum=0;
+function frame(now){requestAnimationFrame(frame);
+  const ft=Math.min(CONFIG.MAX_FRAME,(now-last)/1000); last=now;
+  if(!S.paused&&!S.fading){accum+=ft;
+    while(accum>=CONFIG.FIXED_DT){stepFixed(CONFIG.FIXED_DT); accum-=CONFIG.FIXED_DT;}}
+  const ch=CHAPTERS[lessons.i];
+  if(ch&&ch.update) ch.update();
+  if(S.dirty){S.dirty=0; if(ch&&ch.render) ch.render();}}
+window.addEventListener('resize',()=>{S.dirty=1;});
+lessons.go(0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
